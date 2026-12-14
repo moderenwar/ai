@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
     private static final int CREATE_EXPORT = 13;
     private static final int PICK_PRESET = 14;
 
-    private ApiClient api;
+    private DirectApiClient api;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private LinearLayout page;
     private JSONArray customers = new JSONArray();
@@ -76,22 +76,16 @@ public class MainActivity extends Activity {
     @Override
     public void onCreate(Bundle state) {
         super.onCreate(state);
-        api = new ApiClient(this);
+        api = new DirectApiClient(this);
         getWindow().setStatusBarColor(Color.rgb(15, 23, 42));
         getWindow().setNavigationBarColor(Color.rgb(15, 23, 42));
         render();
-        if (api.getBaseUrl().isEmpty()) {
-            showServerDialog();
-        } else {
-            request("check_session", null, result -> {
-                boolean connected = result.optBoolean("connected");
-                setConnected(connected);
-                JSONObject router = result.optJSONObject("router");
-                routerName = router == null ? "" : router.optString("nama", router.optString("id", ""));
-                render();
-                if (connected) refreshCurrent();
-            });
-        }
+        request("check_session", null, result -> {
+            JSONObject router = result.optJSONObject("router");
+            routerName = router == null ? "" : router.optString("nama", router.optString("id", ""));
+            render();
+            if (api.isConnected()) refreshCurrent();
+        });
     }
 
     @Override
@@ -129,8 +123,8 @@ public class MainActivity extends Activity {
         header.setOrientation(LinearLayout.HORIZONTAL);
         TextView brand = text("RTRW-Net Billing", 18, Color.WHITE, true);
         header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
-        Button server = smallButton("Server", Color.rgb(71, 85, 105), this::showServerDialog);
-        header.addView(server);
+        Button router = smallButton("Router", Color.rgb(71, 85, 105), this::showRouterLogin);
+        header.addView(router);
         outer.addView(header);
 
         page = new LinearLayout(this);
@@ -184,37 +178,38 @@ public class MainActivity extends Activity {
         }
     }
 
-    private boolean isConnected() {
-        return getPreferences(MODE_PRIVATE).getBoolean("router_connected", false);
-    }
-
-    private void setConnected(boolean connected) {
-        getPreferences(MODE_PRIVATE).edit().putBoolean("router_connected", connected).apply();
-    }
+    private boolean isConnected() { return api != null && api.isConnected(); }
 
     private void renderLogin() {
         cardTitle("Sambungkan ke MikroTik");
-        addText("Masukkan alamat server web PHP yang menjalankan api.php, lalu kredensial RouterOS. Koneksi RouterOS dilakukan oleh backend yang sudah ada.");
+        addText("Aplikasi Android ini terhubung langsung ke RouterOS API. Masukkan IP router dan port API (default 8728); tidak memerlukan server PHP.");
         LinkedHashMap<String, String> fields = new LinkedHashMap<>();
-        fields.put("Host / IP RouterOS", "127.0.0.1");
+        fields.put("Host / IP RouterOS[:port]", "192.168.88.1:8728");
         fields.put("Username RouterOS", "admin");
         fields.put("Password RouterOS", "");
         addButton("Sambungkan", Color.rgb(37, 99, 235), () -> showForm("Login MikroTik", fields, values -> {
-            LinkedHashMap<String, String> post = new LinkedHashMap<>();
-            post.put("host", values.get("Host / IP RouterOS"));
-            post.put("user", values.get("Username RouterOS"));
-            post.put("pass", values.get("Password RouterOS"));
-            request("login_router", post, result -> {
-                JSONObject router = result.optJSONObject("router");
-                routerName = router == null ? "MikroTik" : router.optString("nama", "MikroTik");
-                setConnected(true);
-                screen = "Dashboard";
-                render();
-                refreshCurrent();
-                toast("Router berhasil dihubungkan.");
-            });
+            connectRouter(values);
         }));
-        addButton("Atur alamat server aplikasi", Color.rgb(71, 85, 105), this::showServerDialog);
+    }
+
+    private void showRouterLogin() {
+        showForm("Sambungkan langsung ke MikroTik", map(
+                "Host / IP RouterOS[:port]", "192.168.88.1:8728",
+                "Username RouterOS", "admin",
+                "Password RouterOS", ""), this::connectRouter);
+    }
+
+    private void connectRouter(LinkedHashMap<String, String> values) {
+        request("login_router", map("host", values.get("Host / IP RouterOS[:port]"),
+                "user", values.get("Username RouterOS"),
+                "pass", values.get("Password RouterOS")), result -> {
+            JSONObject router = result.optJSONObject("router");
+            routerName = router == null ? "MikroTik" : router.optString("nama", "MikroTik");
+            screen = "Dashboard";
+            render();
+            refreshCurrent();
+            toast("Terhubung langsung ke " + routerName + ".");
+        });
     }
 
     private void renderDashboard() {
@@ -334,6 +329,10 @@ public class MainActivity extends Activity {
         put(values, "tipe_layanan", existing, "PPPOE");
         put(values, "password", existing, "");
         put(values, "profile", existing, "default");
+        if (existing != null && "PPPOE".equalsIgnoreCase(existing.optString("tipe_layanan")) &&
+                "Isolir".equals(existing.optString("status"))) {
+            values.put("profile", existing.optString("original_profile", "default"));
+        }
         put(values, "rate_limit", existing, "2M/10M");
         put(values, "status", existing, "Aktif");
         put(values, "remote_ip", existing, "");
@@ -989,34 +988,8 @@ public class MainActivity extends Activity {
         return result;
     }
 
-    private void showServerDialog() {
-        EditText input = new EditText(this);
-        input.setSingleLine(true);
-        input.setHint("https://server.example/app");
-        input.setText(api.getBaseUrl());
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        new AlertDialog.Builder(this).setTitle("Alamat server PHP")
-                .setMessage("Masukkan URL direktori aplikasi yang berisi api.php, bukan alamat MikroTik. Contoh: http://192.168.1.10/rtrw")
-                .setView(input)
-                .setPositiveButton("Simpan & sambungkan", (dialog, which) -> {
-                    String value = input.getText().toString().trim();
-                    if (!value.startsWith("http://") && !value.startsWith("https://")) value = "http://" + value;
-                    api.setBaseUrl(value);
-                    setConnected(false);
-                    request("check_session", null, result -> {
-                        boolean connected = result.optBoolean("connected");
-                        setConnected(connected);
-                        JSONObject router = result.optJSONObject("router");
-                        routerName = router == null ? "" : router.optString("nama", router.optString("id", ""));
-                        render();
-                        if (connected) refreshCurrent();
-                    });
-                }).setNegativeButton("Batal", null).show();
-    }
-
     private void logout() {
         confirm("Keluar dari sesi router?", () -> request("logout_router", map(), result -> {
-            setConnected(false);
             routerName = "";
             render();
         }));

@@ -6,7 +6,7 @@ The web app connects to MikroTik RouterOS through its API service (default TCP p
 
 Open **Profile** after connecting a router to create, edit, or remove PPPoE and Hotspot profiles. Upload and download limits are set with Mbps/Kbps sliders and saved to RouterOS. The built-in `default` profile is protected, and profiles assigned to accounts cannot be deleted. Accounts and Hotspot vouchers use the profiles currently listed by the router; profile bandwidth is managed from the Profile screen.
 
-The application server needs PHP with socket support and write access to the system temporary directory for the active router session.
+The PHP web application server needs PHP with socket support and write access to the system temporary directory for the active router session. This requirement does not apply to the Android native app.
 
 ## Router page presets
 
@@ -30,6 +30,6 @@ WhatsApp reminders remain user-initiated through the customer action; automatic 
 
 The `android-native/` directory is a separate Android Studio/CodeAssist project written in Java. Open that directory in CodeAssist to build and install **RTRW-Net Billing**. The app uses native Android views and does not embed or display `index.html`.
 
-The Android client connects to this existing PHP application over HTTP(S): enter the web application's directory URL (the directory containing `api.php`) in the app, then sign in to the MikroTik router. The PHP server remains responsible for RouterOS API connections, CSRF/session handling, operational storage, and the same customer, profile, voucher, payment, ticket, network, preset, and backup operations as the web client. Keep the PHP backend available and reachable from the phone; this Android project does not replace or migrate backend data or RouterOS configuration.
+The Android client connects **directly from the phone to the MikroTik RouterOS API**; no PHP server or web URL is required by the Android app. Enter the router's reachable IP/host and API port (normally `8728`) in the app. Enable the RouterOS `api` service and allow the phone's network in the router firewall. The Android app keeps router credentials only in memory and asks for them again after the app process is restarted.
 
-Android features include dashboard and router logs, customer CRUD/status/payment actions and CSV import/export, voucher generation and management, PPPoE/Hotspot profiles, payment portal and history, support tickets and audit log, interface/session/DHCP monitoring, isolir/time settings, preset editing/application/import/export, and operational backup/restore. Router host values must be reachable from the PHP server (the phone's `127.0.0.1` refers to the phone itself, not the server or router).
+Android features include dashboard and router logs, customer CRUD/status/payment actions and CSV import/export, voucher generation and management, PPPoE/Hotspot profiles, payment portal and history, support tickets and audit log, interface/session/DHCP monitoring, isolir/time settings, preset editing/application/import/export, and operational backup/restore. Router host values must be reachable from the phone; `127.0.0.1` means the phone itself. RouterOS customers/configuration stay on the router. Android-only settings, presets, tickets, payment history, and audit history are stored locally on the phone and are not shared with the PHP web app; use the app's backup/export to transfer them.
