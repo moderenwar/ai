@@ -1106,7 +1106,7 @@ public class MainActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.addView(editor);
         new AlertDialog.Builder(this).setTitle(title).setView(scroll)
-                .setPositiveButton("Lanjut", (d, w) -> callback.accept(editor.getText().toString()))
+                .setPositiveButton("Lanjut", (d, w) -> callback.done(editor.getText().toString()))
                 .setNegativeButton("Batal", null).show();
     }
 
