@@ -25,3 +25,11 @@ Payment confirmations made through the app are recorded locally with amount, cus
 **Pengaturan → Data Operasional & Backup** exports/restores app settings, custom presets, tickets, payment history, and audit history. Backups do not include RouterOS configuration, customer passwords, or router credentials. Keep backup files private and store them outside the public web directory. The operation store currently resides in the system temporary directory, so export backups regularly.
 
 WhatsApp reminders remain user-initiated through the customer action; automatic delivery requires an official WhatsApp provider and server-side credentials. Role-based access also requires application operator authentication, which is not provided by the current router-login-only session model. External payment gateways, customer maps, and scheduled message delivery need provider/configuration choices before they can safely be enabled.
+
+## Android native application
+
+The `android-native/` directory is a separate Android Studio/CodeAssist project written in Java. Open that directory in CodeAssist to build and install **RTRW-Net Billing**. The app uses native Android views and does not embed or display `index.html`.
+
+The Android client connects to this existing PHP application over HTTP(S): enter the web application's directory URL (the directory containing `api.php`) in the app, then sign in to the MikroTik router. The PHP server remains responsible for RouterOS API connections, CSRF/session handling, operational storage, and the same customer, profile, voucher, payment, ticket, network, preset, and backup operations as the web client. Keep the PHP backend available and reachable from the phone; this Android project does not replace or migrate backend data or RouterOS configuration.
+
+Android features include dashboard and router logs, customer CRUD/status/payment actions and CSV import/export, voucher generation and management, PPPoE/Hotspot profiles, payment portal and history, support tickets and audit log, interface/session/DHCP monitoring, isolir/time settings, preset editing/application/import/export, and operational backup/restore. Router host values must be reachable from the PHP server (the phone's `127.0.0.1` refers to the phone itself, not the server or router).
